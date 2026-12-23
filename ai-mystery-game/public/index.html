@@ -8,6 +8,7 @@
 :root{color-scheme:dark;--bg:#101316;--surface:#191e23;--surface2:#20272d;--line:#343d45;--soft:#9ba6af;--ink:#f0eee9;--gold:#d6b16b;--gold2:#f0d69e;--red:#be655e;--green:#8cb29c;--blue:#91aabd;--shadow:0 18px 60px #0006}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 48% -20%,#31383d 0,#161b1f 38%,var(--bg) 72%);color:var(--ink);font:15px/1.55 Pretendard,"Noto Sans KR",system-ui,sans-serif;min-height:100vh}
 button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.4}a{color:var(--gold2)}
+.topbarActions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}.connectionNotice{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:-5px 0 16px;padding:13px 15px;border:1px solid #8a6842;background:#29251e;border-radius:10px}.connectionNotice p{margin:0;color:#f0d69e;font-size:12px}.connectionNotice .formRow{flex:0 0 auto}.connectionNotice button{padding:8px 11px;font-size:11px}.status .penaltyText{display:block;color:#ef9c8a;font-size:9px;margin-top:3px;font-weight:800}
 .shell{width:min(1320px,100%);margin:auto;padding:28px 22px 70px}.eyebrow{font-size:11px;letter-spacing:.22em;color:var(--gold);font-weight:800}.brandline{display:flex;align-items:center;justify-content:space-between;color:var(--soft);font-size:12px}.brandmark{font-family:Georgia,serif;letter-spacing:.22em;color:var(--gold2);font-size:13px}
 .hero{padding:68px 0 48px;max-width:880px}.hero h1{font:clamp(52px,9vw,100px)/.98 Georgia,"Times New Roman",serif;letter-spacing:-.055em;margin:16px 0 20px;font-weight:500}.hero h1 span{color:var(--gold)}.heroLead{font-size:clamp(17px,2vw,21px);max-width:720px;color:#d5d4ce;line-height:1.7}.heroMeta{display:flex;gap:20px;flex-wrap:wrap;margin-top:28px;color:var(--soft);font-size:12px}.heroMeta b{color:var(--gold2);font-size:14px;margin-right:5px}
 .homeGrid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;align-items:stretch}.panel{background:linear-gradient(145deg,#20262c,#181d22);border:1px solid var(--line);border-radius:15px;padding:22px;box-shadow:var(--shadow)}.panel.flat{box-shadow:none;background:#171c21}.panel h2,.panel h3{margin:0}.panel h2{font-size:18px;letter-spacing:-.02em}.panel h3{font-size:14px}.panelHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}.subtle{color:var(--soft);font-size:13px}.muted{color:var(--soft)}.gold{color:var(--gold2)}.red{color:#e49a91}.green{color:#a8d4b7}
@@ -89,7 +90,18 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{
   <section id="room" class="hidden">
     <div class="topbar">
       <div><div class="eyebrow">PRIVATE INVESTIGATION ROOM</div><div class="subtle">초대할 플레이어에게 이 코드를 공유하세요.</div></div>
-      <div class="roomCode"><span id="roomCode">------</span><button class="tinyBtn" onclick="copyCode()">복사</button></div>
+      <div class="topbarActions">
+        <div class="roomCode"><span id="roomCode">------</span><button class="tinyBtn" onclick="copyCode()">복사</button></div>
+        <button class="tinyBtn" onclick="reloadGame()">새로고침</button>
+        <button class="tinyBtn" onclick="leaveRoom()">메인으로</button>
+      </div>
+    </div>
+    <div id="connectionNotice" class="connectionNotice hidden" role="status" aria-live="polite">
+      <p id="connectionMessage">서버 연결을 확인하고 있습니다.</p>
+      <div class="formRow">
+        <button id="retryConnectionBtn" class="primary" onclick="retryConnection()">다시 연결</button>
+        <button class="secondary" onclick="leaveRoom()">메인으로 돌아가기</button>
+      </div>
     </div>
 
     <section id="waitingRoom" class="panel waiting hidden">
@@ -189,7 +201,9 @@ const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 async function api(endpoint,data){
   const response=await fetch('/api/'+endpoint,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});
-  const payload=await response.json();if(!response.ok)throw new Error(payload.error||'요청을 처리하지 못했습니다.');return payload;
+  let payload={};try{payload=await response.json()}catch(e){}
+  if(!response.ok){const error=new Error(payload.error||'요청을 처리하지 못했습니다.');error.status=response.status;throw error}
+  return payload;
 }
 function showError(message){$('homeError').textContent=message}
 function saveSession(){try{localStorage.setItem('caseFilesSession',JSON.stringify({roomCode,playerId}))}catch(e){}}
@@ -202,9 +216,26 @@ function createSolo(){const name=$('playerName').value.trim()||'플레이어';en
 function createRoom(){const name=$('playerName').value.trim()||'플레이어';enterSession('create',{name})}
 function joinRoom(){const name=$('playerName').value.trim()||'플레이어',code=$('joinCode').value.trim().toUpperCase();if(code.length!==6)return showError('6자리 방 코드를 입력해 주세요.');enterSession('join',{name,code})}
 function copyCode(){navigator.clipboard?.writeText(roomCode).then(()=>{$('waitingText').textContent='방 코드를 복사했습니다.'}).catch(()=>{$('waitingText').textContent='방 코드: '+roomCode})}
-function leaveRoom(){stopPolling();roomCode='';playerId='';gameState=null;try{localStorage.removeItem('caseFilesSession')}catch(e){}$('room').classList.add('hidden');$('home').classList.remove('hidden')}
+let refreshInFlight=false,reconnectTimer=null,reconnectAttempts=0;
+function showConnection(message,permanent=false){
+  $('connectionMessage').textContent=message;
+  $('connectionNotice').classList.remove('hidden');
+  $('retryConnectionBtn').classList.toggle('hidden',!!permanent);
+}
+function hideConnection(){$('connectionNotice').classList.add('hidden')}
+function reloadGame(){window.location.reload()}
+function retryConnection(){
+  if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null}
+  reconnectAttempts=0;hideConnection();refreshRoom();
+}
+function leaveRoom(){
+  stopPolling();if(reconnectTimer)clearTimeout(reconnectTimer);reconnectTimer=null;
+  roomCode='';playerId='';gameState=null;refreshInFlight=false;reconnectAttempts=0;
+  try{localStorage.removeItem('caseFilesSession')}catch(e){}
+  hideConnection();$('room').classList.add('hidden');$('home').classList.remove('hidden');
+}
 function startPolling(){stopPolling();pollTimer=setInterval(refreshRoom,1800);countdownTimer=setInterval(updatePhaseClock,500)}
-function stopPolling(){if(pollTimer)clearInterval(pollTimer);if(countdownTimer)clearInterval(countdownTimer);pollTimer=null;countdownTimer=null}
+function stopPolling(){if(pollTimer)clearInterval(pollTimer);if(countdownTimer)clearInterval(countdownTimer);if(reconnectTimer)clearTimeout(reconnectTimer);pollTimer=null;countdownTimer=null;reconnectTimer=null}
 function updatePhaseClock(){
   const el=$('phaseTimer');if(!el||!gameState)return;
   if(!gameState.phaseEndsAt){el.textContent=gameState.phase==='done'?'종료':'대기';el.classList.remove('urgent');return}
@@ -212,7 +243,25 @@ function updatePhaseClock(){
   el.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
   el.classList.toggle('urgent',left<=30);
 }
-async function refreshRoom(){if(!roomCode||!playerId)return;try{gameState=await api('room?code='+encodeURIComponent(roomCode)+'&pid='+encodeURIComponent(playerId));renderRoom()}catch(error){$('actionNotice').textContent=error.message}}
+async function refreshRoom(){
+  if(!roomCode||!playerId||refreshInFlight)return;
+  refreshInFlight=true;
+  try{
+    gameState=await api('room?code='+encodeURIComponent(roomCode)+'&pid='+encodeURIComponent(playerId));
+    reconnectAttempts=0;hideConnection();renderRoom();
+  }catch(error){
+    if(error.status===404||error.status===403){
+      showConnection('현재 방 정보를 찾을 수 없습니다. 서버가 재시작됐거나 방이 초기화된 상태입니다. 메인으로 돌아가 새 방을 만들어 주세요.',true);
+      $('actionNotice').textContent=error.message;
+    }else{
+      reconnectAttempts++;
+      showConnection('서버 연결이 끊겼습니다. 연결을 복구하는 중입니다. ('+reconnectAttempts+'회 시도)');
+      $('actionNotice').textContent='연결이 복구되면 현재 방을 자동으로 다시 불러옵니다.';
+      if(reconnectTimer)clearTimeout(reconnectTimer);
+      reconnectTimer=setTimeout(()=>{reconnectTimer=null;refreshRoom()},Math.min(10000,1500+reconnectAttempts*1000));
+    }
+  }finally{refreshInFlight=false}
+}
 function renderRoom(){
   const s=gameState;$('roomCode').textContent=s.code;
   if(s.phase==='lobby'){$('waitingRoom').classList.remove('hidden');$('playScreen').classList.add('hidden');$('waitingSeats').innerHTML=Array.from({length:4},(_,i)=>{const p=s.players[i];return '<div class="seat"><div class="seatNo">0'+(i+1)+'</div><strong>'+ (p?esc(p.name):'참가 대기 중')+'</strong><small>'+(p?'참가 완료':'초대 링크/코드 필요')+'</small></div>'}).join('');$('waitingText').textContent=s.players.length+' / 4명 참가 · 네 번째 플레이어가 들어오면 자동으로 시작합니다.';return}
@@ -239,8 +288,8 @@ function renderPlayers(s){
   const actionName={search:'장소 수색',question:'인물 추궁',publish:'증거 공개',trade:'비밀 거래',rumor:'소문 흘리기',accuse:'공개 지목',defend:'알리바이 방어',sabotage:'증거 훼손',betray:'비밀 폭로',plant:'익명 제보',timeout:'시간 초과'};
   $('suspectList').innerHTML=s.players.map(p=>{
     const ch=s.case?.suspects?.[p.characterIndex],state=p.acted?'제출 완료':p.intent?'행동 선택 중':'선택 대기';
-    const detail=p.acted?'제출 행동 · '+(actionName[p.lastAction]||'미제출'):p.intent?'준비 중 · '+esc(p.intent):'아직 선택하지 않음';
-    return '<div class="suspectRow"><div class="avatar">'+esc((p.characterName||p.name||'?').slice(0,1))+'</div><div class="suspectInfo"><strong>'+esc(p.name)+(p.isMe?' · 나':'')+'</strong><small>'+(p.characterIndex===undefined?'역할 배정 대기':esc(p.characterName)+' · '+esc(p.roleTitle))+(p.bot?' · AI':'')+'</small>'+(ch?'<small class="publicBio">'+esc(ch.bio)+'</small><small class="publicMotive">공개된 동기 · '+esc(ch.motive)+'</small>':'')+'<div class="suspectMeter"><span style="width:'+Math.min(100,p.suspicion*13)+'%"></span></div></div><div class="status '+(p.acted?'done':p.intent?'working':'')+'"><span class="stateLine">'+state+'</span><span class="stateDetail">'+detail+'</span><small>의심 '+p.suspicion+'</small></div></div>';
+    const detail=p.acted?(p.lastAction==='timeout'?'무행동 패널티 · 의심도 +2':'제출 행동 · '+(actionName[p.lastAction]||'미제출')):p.intent?'준비 중 · '+esc(p.intent):'아직 선택하지 않음';
+    return '<div class="suspectRow"><div class="avatar">'+esc((p.characterName||p.name||'?').slice(0,1))+'</div><div class="suspectInfo"><strong>'+esc(p.name)+(p.isMe?' · 나':'')+'</strong><small>'+(p.characterIndex===undefined?'역할 배정 대기':esc(p.characterName)+' · '+esc(p.roleTitle))+(p.bot?' · AI':'')+'</small>'+(ch?'<small class="publicBio">'+esc(ch.bio)+'</small><small class="publicMotive">공개된 동기 · '+esc(ch.motive)+'</small>':'')+'<div class="suspectMeter"><span style="width:'+Math.min(100,p.suspicion*13)+'%"></span></div></div><div class="status '+(p.acted?'done':p.intent?'working':'')+'"><span class="stateLine">'+state+'</span><span class="stateDetail">'+detail+'</span>'+(p.missedTurns?'<span class="penaltyText">패널티 '+p.missedTurns+'회</span>':'')+'<small>의심 '+p.suspicion+'</small></div></div>';
   }).join('');
 }
 const ACTIONS=[
@@ -352,6 +401,8 @@ function renderVote(s){
 async function submitVote(){try{await api('vote',{code:roomCode,pid:playerId,target:Number(getValue('voteTarget'))});await refreshRoom()}catch(error){$('voteStatus').textContent=error.message}}
 $('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});
 $('joinCode').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'')});
+window.addEventListener('online',()=>{if(roomCode&&playerId)retryConnection()});
+window.addEventListener('offline',()=>{if(roomCode&&playerId)showConnection('인터넷 연결이 끊겼습니다. 연결이 돌아오면 자동으로 다시 접속합니다.')});
 window.addEventListener('load',async()=>{if(loadSession()){$('home').classList.add('hidden');$('room').classList.remove('hidden');startPolling();await refreshRoom()}});
 </script>
 </body>
