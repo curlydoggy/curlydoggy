@@ -181,7 +181,7 @@ function getRoom(r,pid){
     players:r.players.map(p=>({id:p.id,name:p.name,bot:p.bot,characterIndex:p.characterIndex,characterName:p.characterName,roleTitle:p.roleTitle,acted:p.acted,intent:p.intent||'',lastAction:p.lastAction||'',suspicion:p.suspicion,rumorUsed:p.rumorUsed,isMe:p.id===pid})),
     me:me?{id:me.id,name:me.name,characterIndex:me.characterIndex,characterName:me.characterName,roleTitle:me.roleTitle,secret:me.secret,motive:me.motive,alibi:me.alibi,goal:me.goal,startingClue:me.startingClue,isCulprit:me.isCulprit,acted:me.acted,rumorUsed:me.rumorUsed,accuseUsed:me.accuseUsed,defenseUsed:me.defenseUsed,sabotageUsed:me.sabotageUsed,betrayUsed:me.betrayUsed,plantUsed:me.plantUsed,evidence:me.evidence}:null,
     publicEvidence:r.publicEvidence,rumors:r.rumors,requests:r.requests.slice(0,20).map(x=>requestPublic(r,x)),
-    inbox:myRequests(r,pid),feed:r.feed,chat:r.chat,publicFacts:r.case?r.case.facts:[],votes:Object.keys(r.votes).length,hasVoted:!!r.votes[pid],result:r.result
+    inbox:myRequests(r,pid),feed:r.feed,chat:r.chat,publicFacts:r.case?r.case.facts:[],votes:Object.keys(r.votes).length,hasVoted:r.votes[pid]!==undefined,result:r.result
   };
 }
 async function handle(req,res){
