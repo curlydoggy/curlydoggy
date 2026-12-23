@@ -299,8 +299,16 @@ async function submitAction(type){
 }
 function renderEvidence(s){
   $('evidenceCount').textContent=s.me.evidence.length+'개';
-  $('myEvidence').innerHTML=s.me.evidence.length?s.me.evidence.map(e=>'<div class="evidenceCard"><div class="evidenceTop"><strong>'+esc(e.title)+'</strong><span class="badge goldBadge">개인 단서</span></div><p>'+esc(e.text)+'</p><div class="evidenceFoot">발견 장소 · '+esc(e.place)+'</div><button class="tinyBtn" style="margin-top:8px" onclick="quickPublish(\''+e.id+'\')">이 증거 공개하기</button></div>').join(''):'<div class="evidenceEmpty">아직 확보한 단서가 없습니다.<br>장소 수색을 통해 개인 단서를 찾아보세요.</div>';
-  $('publicEvidence').innerHTML=s.publicEvidence.length?s.publicEvidence.map(e=>'<div class="evidenceCard"><div class="evidenceTop"><strong>'+esc(e.title)+'</strong><span class="badge '+(e.damaged?'redBadge':'greenBadge')+'">'+(e.damaged?'훼손됨':e.forged?'진위 미확인':e.leaked?'유출 기록':'공개됨')+'</span></div><p>'+(e.damaged?'누군가 증거를 훼손해 내용을 확인할 수 없습니다.':esc(e.text))+'</p><div class="evidenceFoot">발견 장소 · '+esc(e.place)+' · 공개자 '+esc(e.presenter)+'</div></div>').join(''):'<div class="evidenceEmpty">아직 공개된 증거가 없습니다.<br>개인 단서를 공개하거나 다른 인물과 공유하세요.</div>';
+  const canShare=s.phase==='talk'||(s.phase==='play'&&!s.me.acted);
+  $('myEvidence').innerHTML=s.me.evidence.length?s.me.evidence.map(e=>{
+    const shared=s.publicEvidence.some(x=>x.sourceId===e.sourceId);
+    const button=canShare&&!shared?'<button class="tinyBtn" style="margin-top:8px" onclick="quickPublish(&quot;'+e.id+'&quot;)">'+(s.phase==='talk'?'토론 중 공개하기':'이 증거 공개하기')+'</button>':'';
+    return '<div class="evidenceCard"><div class="evidenceTop"><strong>'+esc(e.title)+'</strong><span class="badge goldBadge">개인 단서</span></div><p>'+esc(e.text)+'</p><div class="evidenceFoot">발견 장소 · '+esc(e.place)+'</div>'+button+'</div>';
+  }).join(''):'<div class="evidenceEmpty">아직 확보한 단서가 없습니다.<br>장소 수색을 통해 개인 단서를 찾아보세요.</div>';
+  $('publicEvidence').innerHTML=s.publicEvidence.length?s.publicEvidence.map(e=>{
+    const label=e.damaged?'훼손됨':e.forged?'진위 미확인':e.leaked?'유출 기록':'공개됨';
+    return '<div class="evidenceCard"><div class="evidenceTop"><strong>'+esc(e.title)+'</strong><span class="badge '+(e.damaged?'redBadge':'greenBadge')+'">'+label+'</span></div><p>'+(e.damaged?'누군가 증거를 훼손해 내용을 확인할 수 없습니다.':esc(e.text))+'</p><div class="evidenceFoot">발견 장소 · '+esc(e.place)+' · 공개자 '+esc(e.presenter)+'</div></div>';
+  }).join(''):'<div class="evidenceEmpty">아직 공개된 증거가 없습니다.<br>개인 단서를 공개하거나 다른 인물과 공유하세요.</div>';
 }
 function renderInbox(s){
   $('inboxCount').textContent=s.inbox.length;
@@ -321,7 +329,13 @@ function renderChat(s){
   if(nearBottom)box.scrollTop=box.scrollHeight;
 }
 async function sendChat(){const input=$('chatInput'),msg=input.value.trim();if(!msg)return;try{await api('chat',{code:roomCode,pid:playerId,msg});input.value='';await refreshRoom()}catch(error){$('actionNotice').textContent=error.message}}
-async function quickPublish(id){try{await api('action',{code:roomCode,pid:playerId,type:'publish',evidenceId:id});await refreshRoom()}catch(error){$('actionNotice').textContent=error.message}}
+async function quickPublish(id){
+  try{
+    if(gameState.phase==='talk')await api('share',{code:roomCode,pid:playerId,evidenceId:id});
+    else await api('action',{code:roomCode,pid:playerId,type:'publish',evidenceId:id});
+    await refreshRoom();
+  }catch(error){$('actionNotice').textContent=error.message}
+}
 function renderVote(s){
   $('votePanel').classList.toggle('hidden',s.phase!=='vote');$('resultPanel').classList.toggle('hidden',s.phase!=='done');
   $('voteTarget').innerHTML=s.players.map(p=>'<option value="'+p.characterIndex+'">'+esc(p.characterName)+' — '+esc(p.roleTitle)+'</option>').join('');
