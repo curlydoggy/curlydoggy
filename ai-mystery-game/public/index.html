@@ -1,18 +1,316 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CASE FILES | 미스터리 수사국</title><style>
-:root{color-scheme:dark;--bg:#101317;--panel:#1a2027;--line:#303943;--muted:#9aa6b2;--gold:#d6b36a;--red:#a84e4e}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#222b35,#101317 65%);color:#edf0f2;font:15px/1.6 system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:28px 18px 70px}.brand{letter-spacing:.28em;color:var(--gold);font-size:12px}.hero{padding:42px 0 26px;border-bottom:1px solid var(--line)}h1{font-family:Georgia,serif;font-size:clamp(34px,7vw,58px);letter-spacing:.04em;margin:8px 0}h2{font-size:19px;margin:0 0 14px}.muted{color:var(--muted)}.panel{background:#1a2027eF;border:1px solid var(--line);border-radius:12px;padding:20px;margin-top:18px}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}input,select,button{font:inherit;border-radius:8px;padding:12px;border:1px solid #46515c;background:#11171d;color:#fff}button{cursor:pointer;background:#b08a47;border-color:#b08a47;color:#151515;font-weight:700}button.secondary{background:#27313a;border-color:#46515c;color:#eee}button:disabled{opacity:.45;cursor:not-allowed}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.seat,.clue,.logitem{background:#12181e;border:1px solid var(--line);padding:12px;border-radius:8px}.seat small{display:block;color:var(--muted)}.tag{color:var(--gold);font-size:12px;letter-spacing:.08em}.hidden{display:none!important}.layout{display:grid;grid-template-columns:1.2fr .8fr;gap:16px}.clues{display:grid;gap:8px}.log{max-height:250px;overflow:auto;display:grid;gap:8px}.chat{max-height:180px;overflow:auto}.chatline{padding:6px 0;border-bottom:1px solid #303943}.danger{color:#e69b8f}.success{color:#a9d5b2}@media(max-width:720px){.layout{grid-template-columns:1fr}.hero{padding-top:24px}}
-</style></head><body><main><div class="brand">CONFIDENTIAL · INVESTIGATION DIVISION</div><header class="hero"><div class="tag">INTERACTIVE MYSTERY GAME</div><h1>CASE FILES</h1><div class="muted">네 명의 플레이어. 하나의 거짓말. 진실을 밝혀내세요.</div></header>
-<section id="lobby" class="panel"><h2>수사 시작</h2><p class="muted">친구들과 방 코드를 공유하거나, 혼자서 AI 3명과 테스트할 수 있습니다.</p><div class="row"><input id="name" placeholder="플레이어 이름" maxlength="16" value="탐정"><button onclick="solo()">혼자서 AI와 플레이</button><button class="secondary" onclick="create()">새 방 만들기</button></div><div class="row" style="margin-top:10px"><input id="code" placeholder="방 코드"><button class="secondary" onclick="join()">방 참가</button></div><p id="msg" class="muted"></p></section>
-<section id="game" class="hidden"><div class="panel"><div class="row" style="align-items:center"><div><div class="tag">CASE ID <span id="roomcode"></span></div><h2 id="casetitle">사건명</h2><div class="muted" id="caseplace"></div></div><div style="text-align:right"><div class="tag">ROUND</div><strong id="round">1 / 5</strong><div id="role" class="tag"></div></div></div></div>
-<div class="layout"><div><section class="panel"><h2>사건 브리핑</h2><p id="victim" class="muted"></p><div class="tag">용의자</div><div id="suspects" class="grid" style="margin-top:8px"></div></section><section class="panel"><h2>행동 선택</h2><div class="row"><select id="action"><option>현장 조사</option><option>심문</option><option>기록 대조</option></select><select id="target"><option value="0">용의자 1</option><option value="1">용의자 2</option><option value="2">용의자 3</option><option value="3">용의자 4</option></select><button id="actbtn" onclick="act()">행동 제출</button></div><p class="muted" id="acthint">라운드마다 한 가지 행동을 선택하세요.</p></section><section class="panel"><h2>수사 기록</h2><div id="log" class="log"></div></section></div>
-<div><section class="panel"><h2>참가자</h2><div id="players" class="grid"></div></section><section class="panel"><h2>단서 보관함</h2><div id="clues" class="clues"></div></section><section class="panel"><h2>현장 채팅</h2><div id="chat" class="chat"></div><div class="row" style="margin-top:8px"><input id="chatmsg" placeholder="메시지 입력"><button onclick="sendChat()">전송</button></div></section><section id="voteBox" class="panel hidden"><h2>최종 지목</h2><p class="muted">범인이라고 생각하는 인물을 선택하세요.</p><div class="row"><select id="vote"></select><button onclick="vote()">최종 투표</button></div></section><section id="result" class="panel hidden"></section></div></div></section></main>
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101316">
+<title>CASE FILES — 네 사람의 비밀</title>
+<style>
+:root{color-scheme:dark;--bg:#101316;--surface:#191e23;--surface2:#20272d;--line:#343d45;--soft:#9ba6af;--ink:#f0eee9;--gold:#d6b16b;--gold2:#f0d69e;--red:#be655e;--green:#8cb29c;--blue:#91aabd;--shadow:0 18px 60px #0006}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 48% -20%,#31383d 0,#161b1f 38%,var(--bg) 72%);color:var(--ink);font:15px/1.55 Pretendard,"Noto Sans KR",system-ui,sans-serif;min-height:100vh}
+button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.4}a{color:var(--gold2)}
+.shell{width:min(1320px,100%);margin:auto;padding:28px 22px 70px}.eyebrow{font-size:11px;letter-spacing:.22em;color:var(--gold);font-weight:800}.brandline{display:flex;align-items:center;justify-content:space-between;color:var(--soft);font-size:12px}.brandmark{font-family:Georgia,serif;letter-spacing:.22em;color:var(--gold2);font-size:13px}
+.hero{padding:68px 0 48px;max-width:880px}.hero h1{font:clamp(52px,9vw,100px)/.98 Georgia,"Times New Roman",serif;letter-spacing:-.055em;margin:16px 0 20px;font-weight:500}.hero h1 span{color:var(--gold)}.heroLead{font-size:clamp(17px,2vw,21px);max-width:720px;color:#d5d4ce;line-height:1.7}.heroMeta{display:flex;gap:20px;flex-wrap:wrap;margin-top:28px;color:var(--soft);font-size:12px}.heroMeta b{color:var(--gold2);font-size:14px;margin-right:5px}
+.homeGrid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;align-items:stretch}.panel{background:linear-gradient(145deg,#20262c,#181d22);border:1px solid var(--line);border-radius:15px;padding:22px;box-shadow:var(--shadow)}.panel.flat{box-shadow:none;background:#171c21}.panel h2,.panel h3{margin:0}.panel h2{font-size:18px;letter-spacing:-.02em}.panel h3{font-size:14px}.panelHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}.subtle{color:var(--soft);font-size:13px}.muted{color:var(--soft)}.gold{color:var(--gold2)}.red{color:#e49a91}.green{color:#a8d4b7}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0}.step{border:1px solid var(--line);background:#13181c;border-radius:11px;padding:15px}.stepNo{font:26px Georgia;color:var(--gold)}.step strong{display:block;font-size:13px;margin:5px 0}.step p{font-size:12px;color:var(--soft);margin:0}
+.formRow{display:flex;gap:9px;flex-wrap:wrap}.formRow>*{flex:1;min-width:130px}.field,select,textarea{width:100%;background:#111619;border:1px solid #414b54;border-radius:9px;color:var(--ink);padding:12px 13px;outline:none}.field:focus,select:focus,textarea:focus{border-color:var(--gold)}textarea{min-height:78px;resize:vertical}.primary,.secondary,.ghost,.dangerBtn{border-radius:9px;padding:12px 15px;font-weight:750;transition:.15s;border:1px solid transparent}.primary{background:var(--gold);color:#171716}.primary:hover{background:#e7c681}.secondary{background:#303940;border-color:#4a555e;color:#f0eee9}.secondary:hover,.ghost:hover{border-color:var(--gold)}.ghost{background:transparent;border-color:#444e56;color:#d2d5d4}.dangerBtn{background:#643e3d;color:#ffded8;border-color:#80514c}.wide{width:100%}.homeButtons{display:grid;gap:10px;margin-top:16px}.homeButtons .formRow{margin-top:2px}.rules{margin-top:20px}.rules summary{cursor:pointer;color:var(--gold2);font-size:13px}.rulesBody{padding-top:12px;color:var(--soft);font-size:13px}.rulesBody p{margin:8px 0}
+.hidden{display:none!important}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:10px 0 18px;margin-bottom:20px}.roomCode{display:inline-flex;align-items:center;gap:8px;background:#111619;border:1px dashed #8e754b;border-radius:9px;padding:8px 10px;font:700 14px ui-monospace,monospace;color:var(--gold2);letter-spacing:.13em}.tinyBtn{border:1px solid #49545d;background:#252c32;color:#eae6db;border-radius:7px;padding:7px 9px;font-size:11px}
+.waiting{max-width:760px;margin:45px auto}.seatGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}.seat{min-height:110px;background:#13191d;border:1px solid var(--line);border-radius:11px;padding:13px}.seat .seatNo{font:23px Georgia;color:#777f85}.seat strong{display:block;margin-top:12px;font-size:13px}.seat small{color:var(--soft)}
+.gameHeader{display:grid;grid-template-columns:1fr auto;align-items:center;gap:15px;margin:12px 0 18px}.caseName{font:clamp(28px,4vw,43px)/1.05 Georgia,serif;margin:4px 0 7px}.casePlace{color:var(--soft);font-size:13px}.roundBox{text-align:right;min-width:126px}.roundNumber{font:30px Georgia;color:var(--gold2)}.meter{height:6px;background:#343a3f;border-radius:99px;overflow:hidden;margin-top:7px}.meter>span{display:block;height:100%;background:linear-gradient(90deg,#99733a,#e1c17e);width:0;transition:.3s}
+.phaseLine{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#28251f;border:1px solid #67553b;border-radius:10px;padding:12px 14px;margin-bottom:17px}.phaseDot{width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px #d6b16b}.phaseLine strong{font-size:13px}.phaseLine span{font-size:12px;color:#c5b99e}
+.gameGrid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(310px,.85fr);gap:17px;align-items:start}.mainCol,.sideCol{display:grid;gap:15px;min-width:0}.story{font-size:14px;line-height:1.75;color:#d7d5cf}.facts{display:grid;gap:7px;margin-top:13px}.fact{background:#14191d;border-left:2px solid #806b49;padding:8px 11px;color:#adb5ba;font-size:12px}
+.roleCard{position:relative;overflow:hidden;background:linear-gradient(120deg,#2b2b27,#1b2024 65%);border:1px solid #78633e}.roleCard:after{content:"";position:absolute;width:240px;height:240px;border:1px solid #d6b16b22;border-radius:50%;right:-100px;top:-120px;box-shadow:0 0 0 22px #d6b16b0c,0 0 0 48px #d6b16b08}.roleTop{display:flex;align-items:center;justify-content:space-between;gap:10px}.roleTitle{font:clamp(27px,4vw,39px) Georgia,serif;color:var(--gold2);margin:8px 0 3px}.roleName{font-size:13px;color:#d1d0c8}.roleSecret{position:relative;z-index:1;margin-top:17px;background:#111719b8;border:1px solid #6f6249;border-radius:10px;padding:14px}.roleSecret strong{display:block;color:var(--gold2);font-size:12px;margin-bottom:6px}.roleSecret p{margin:0;font-size:13px;color:#e0ded7}.mission{margin-top:12px;font-size:12px;color:#c1b9a8}
+.badge{display:inline-flex;align-items:center;border-radius:99px;padding:4px 8px;font-size:10px;letter-spacing:.06em;font-weight:800;background:#343b40;color:#d2d7d9}.badge.goldBadge{background:#51442d;color:#f2d59b}.badge.redBadge{background:#593532;color:#ffd4ca}.badge.greenBadge{background:#294137;color:#b7dfc1}
+.actionGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.actionCard{text-align:left;min-height:115px;background:#13191d;border:1px solid #3b454d;border-radius:11px;padding:13px;color:var(--ink);transition:.15s}.actionCard:hover{transform:translateY(-2px);border-color:var(--gold)}.actionCard:disabled{transform:none}.actionIcon{font-size:22px}.actionCard strong{display:block;font-size:13px;margin:5px 0 3px}.actionCard small{display:block;color:var(--soft);font-size:11px;line-height:1.4}
+.actionForm{margin-top:13px;padding:16px;background:#11171b;border:1px solid #65553d;border-radius:11px}.actionForm h3{color:var(--gold2);margin-bottom:10px}.actionForm .fieldGroup{margin:9px 0}.actionForm label{font-size:11px;color:var(--soft);display:block;margin-bottom:5px}.evidenceList{display:grid;gap:9px}.evidenceCard{background:#12181c;border:1px solid var(--line);border-radius:10px;padding:12px}.evidenceTop{display:flex;justify-content:space-between;gap:8px}.evidenceCard strong{font-size:13px}.evidenceCard p{font-size:12px;color:#c6c9c7;margin:7px 0}.evidenceFoot{font-size:10px;color:var(--soft)}
+.suspectList{display:grid;gap:9px}.suspectRow{display:grid;grid-template-columns:38px minmax(0,1fr) 74px;align-items:center;gap:10px;background:#13191d;border:1px solid var(--line);border-radius:10px;padding:10px}.avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#3a3730;color:var(--gold2);font:17px Georgia}.suspectRow strong{font-size:12px;display:block}.suspectRow small{font-size:10px;color:var(--soft)}.status{text-align:right;font-size:10px;color:var(--soft)}.status.done{color:var(--green)}.suspectMeter{height:4px;background:#30373d;border-radius:99px;margin-top:5px;overflow:hidden}.suspectMeter span{display:block;height:100%;background:#bd7b62}
+.inboxItem{border:1px solid #76623f;background:#25241f;border-radius:10px;padding:12px;margin-top:9px}.inboxItem strong{font-size:13px}.inboxItem p{font-size:12px;color:#d3d0c7;margin:7px 0}.inboxActions{display:flex;gap:7px;margin-top:9px}.inboxActions>*{flex:1}
+.feed{display:grid;gap:8px;max-height:390px;overflow:auto;padding-right:3px}.feedItem{display:grid;grid-template-columns:48px 1fr;gap:8px;border-bottom:1px solid #30383e;padding:8px 0}.feedItem time{font-size:10px;color:#8f989f;padding-top:2px}.feedItem p{font-size:12px;color:#d0d3d0;margin:0;line-height:1.55}.feedItem.major p{color:var(--gold2);font-weight:700}.feedItem.evidence p{color:#b2d2c0}.feedItem.rumor p{color:#e3a49b}
+.chatBox{height:190px;overflow:auto;background:#11171b;border:1px solid var(--line);border-radius:9px;padding:10px}.chatMessage{margin-bottom:10px;font-size:12px;overflow-wrap:anywhere}.chatMessage strong{color:var(--gold2)}.chatMessage time{font-size:10px;color:#7f8a91;margin-left:5px}.chatMessage p{margin:3px 0 0;color:#d4d5d0}.chatSend{display:flex;gap:7px;margin-top:8px}.chatSend input{flex:1;min-width:0}
+.evidenceEmpty{border:1px dashed #465159;border-radius:10px;padding:20px;text-align:center;color:var(--soft);font-size:12px}
+.votePanel{border:1px solid #8a5c4c;background:linear-gradient(135deg,#322422,#1e2022)}.resultPanel{border:1px solid #a88a55;background:linear-gradient(135deg,#28261e,#181d21)}
+.footer{border-top:1px solid var(--line);margin-top:35px;padding-top:15px;color:#78838a;font-size:11px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+@media(max-width:900px){.homeGrid,.gameGrid{grid-template-columns:1fr}.sideCol{grid-template-columns:1fr 1fr}.sideCol .panel:nth-child(3){grid-column:1/-1}.hero{padding-top:46px}}
+@media(max-width:600px){.shell{padding:18px 13px 45px}.hero{padding:44px 0 30px}.steps{grid-template-columns:1fr}.step{display:grid;grid-template-columns:35px 1fr;column-gap:9px}.stepNo{grid-row:span 2}.homeGrid{gap:12px}.panel{padding:16px}.topbar{align-items:flex-start}.seatGrid{grid-template-columns:repeat(2,1fr)}.gameHeader{grid-template-columns:1fr auto}.gameGrid{gap:12px}.sideCol{grid-template-columns:1fr}.sideCol .panel:nth-child(3){grid-column:auto}.actionGrid{grid-template-columns:repeat(2,1fr)}.actionCard{min-height:104px}.suspectRow{grid-template-columns:35px 1fr 68px}.footer{font-size:10px}}
+</style>
+</head>
+<body>
+<main class="shell">
+  <div class="brandline"><div class="brandmark">CASE FILES</div><div>CONFIDENTIAL · FOUR SUSPECTS ONLY</div></div>
+
+  <section id="home">
+    <div class="hero">
+      <div class="eyebrow">A SOCIAL DEDUCTION MYSTERY</div>
+      <h1>네 사람의 <span>비밀.</span><br>단 하나의 진실.</h1>
+      <p class="heroLead">당신은 탐정이 아닙니다. 사건 현장에 있었던 네 명 중 한 사람입니다. 모두에게는 숨길 이유가 있고, 그중 한 명은 살인을 저질렀습니다. 대화하고, 거래하고, 거짓말하고, 끝까지 살아남으세요.</p>
+      <div class="heroMeta"><span><b>04</b> 플레이어</span><span><b>05</b> 수사 라운드</span><span><b>01</b> 숨은 범인</span><span><b>30–45</b> 권장 플레이 분</span></div>
+    </div>
+
+    <div class="homeGrid">
+      <section class="panel">
+        <div class="eyebrow">HOW TO PLAY</div><h2 style="margin:7px 0 5px">이 게임은 어떻게 진행되나요?</h2>
+        <p class="subtle">네 명 모두 용의자이자 플레이어입니다. 역할에 따라 지켜야 할 비밀과 달성할 목표가 다릅니다.</p>
+        <div class="steps">
+          <div class="step"><div class="stepNo">01</div><div><strong>인물과 비밀 받기</strong><p>각자 다른 인물, 동기, 알리바이, 개인 단서를 받습니다. 범인만 자신이 범인이라는 사실을 압니다.</p></div></div>
+          <div class="step"><div class="stepNo">02</div><div><strong>행동하고 흔들기</strong><p>수색·추궁·증거 공개·비밀 거래·소문·공개 지목 중 한 가지를 선택합니다. 대화는 언제든 가능합니다.</p></div></div>
+          <div class="step"><div class="stepNo">03</div><div><strong>진실을 지목하기</strong><p>다섯 라운드가 끝나면 최종 투표. 범인은 정체를 숨기고, 나머지는 증거를 연결해 범인을 찾아야 합니다.</p></div></div>
+        </div>
+        <div class="rules">
+          <details><summary>플레이 전에 알아둘 규칙</summary><div class="rulesBody">
+            <p>• 4명이 한 방에 모이면 자동으로 사건이 시작됩니다.</p>
+            <p>• 라운드마다 행동은 한 번. 질문 답변과 거래 수락은 별도 응답으로 진행됩니다.</p>
+            <p>• 수색으로 얻은 증거는 처음에는 본인만 볼 수 있습니다. 공개할지, 거래할지 직접 결정하세요.</p>
+            <p>• 범인은 증거를 훼손하는 특별 행동을 한 번 사용할 수 있습니다. 다른 사람도 소문과 공개 지목으로 수사를 흔들 수 있습니다.</p>
+            <p>• 혼자 하는 테스트 모드의 AI 인물은 자동 규칙으로 행동하는 봇입니다. 실제 사람처럼 자유롭게 추론하는 대화형 AI는 아닙니다.</p>
+          </div></details>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="eyebrow">ENTER THE CASE</div><h2 style="margin:7px 0 5px">수사에 참여하기</h2>
+        <p class="subtle">친구 3명과 함께하거나, 혼자서 AI 인물 3명과 게임 흐름을 시험해 보세요.</p>
+        <div class="homeButtons">
+          <input class="field" id="playerName" maxlength="16" placeholder="게임에서 사용할 이름" value="플레이어">
+          <button class="primary wide" onclick="createSolo()">혼자서 AI 3명과 플레이</button>
+          <button class="secondary wide" onclick="createRoom()">4인 게임 방 만들기</button>
+          <div style="border-top:1px solid var(--line);padding-top:15px;margin-top:4px">
+            <div class="eyebrow" style="margin-bottom:8px">HAVE A ROOM CODE?</div>
+            <div class="formRow"><input class="field" id="joinCode" maxlength="6" placeholder="방 코드 6자리"><button class="ghost" onclick="joinRoom()">방 참가</button></div>
+          </div>
+          <p id="homeError" class="subtle" aria-live="polite"></p>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <section id="room" class="hidden">
+    <div class="topbar">
+      <div><div class="eyebrow">PRIVATE INVESTIGATION ROOM</div><div class="subtle">초대할 플레이어에게 이 코드를 공유하세요.</div></div>
+      <div class="roomCode"><span id="roomCode">------</span><button class="tinyBtn" onclick="copyCode()">복사</button></div>
+    </div>
+
+    <section id="waitingRoom" class="panel waiting hidden">
+      <div class="eyebrow">WAITING FOR THE OTHER SUSPECTS</div><h2 style="font:32px Georgia;margin:8px 0">네 사람이 모여야 사건이 시작됩니다.</h2>
+      <p class="subtle">방 코드를 친구에게 전달하세요. 네 번째 플레이어가 입장하면 역할이 배정되고 사건이 자동으로 시작됩니다.</p>
+      <div class="seatGrid" id="waitingSeats"></div>
+      <p id="waitingText" class="subtle"></p>
+      <button class="ghost" onclick="leaveRoom()">방 나가기</button>
+    </section>
+
+    <section id="playScreen" class="hidden">
+      <header class="gameHeader">
+        <div><div class="eyebrow" id="caseGenre">CASE DOSSIER</div><h1 class="caseName" id="caseTitle"></h1><div class="casePlace" id="casePlace"></div></div>
+        <div class="roundBox"><div class="eyebrow" id="phaseText">INVESTIGATION</div><div class="roundNumber" id="roundNumber">01 / 05</div><div class="meter"><span id="roundMeter"></span></div></div>
+      </header>
+      <div class="phaseLine"><i class="phaseDot"></i><strong id="phaseHeadline">사건이 시작됐습니다.</strong><span id="phaseHint">각 라운드마다 행동을 한 번 선택하세요.</span></div>
+
+      <div class="gameGrid">
+        <div class="mainCol">
+          <section class="panel">
+            <div class="panelHead"><h2>사건 브리핑</h2><span class="badge goldBadge">CASE BRIEF</span></div>
+            <p class="story" id="caseOpening"></p>
+            <div class="facts" id="caseFacts"></div>
+          </section>
+
+          <section class="panel roleCard">
+            <div class="roleTop"><div class="eyebrow">YOUR CHARACTER FILE</div><span class="badge goldBadge" id="roleBadge">개인 기밀</span></div>
+            <div class="roleTitle" id="myCharacterTitle"></div><div class="roleName" id="myCharacterName"></div>
+            <div class="roleSecret"><strong id="secretHeading">당신만 볼 수 있는 비밀</strong><p id="mySecret"></p></div>
+            <div class="mission"><b>당신의 목표</b> · <span id="myGoal"></span></div>
+          </section>
+
+          <section class="panel">
+            <div class="panelHead"><h2>당신의 행동</h2><span class="badge" id="actionStatus">행동 대기</span></div>
+            <p class="subtle" style="margin-top:-5px">이번 라운드에는 아래 행동 중 하나를 선택할 수 있습니다. 다른 사람의 응답과 채팅은 별도로 진행됩니다.</p>
+            <div class="actionGrid" id="actionGrid"></div>
+            <div id="actionForm" class="actionForm hidden" aria-live="polite"></div>
+            <p id="actionNotice" class="subtle" aria-live="polite"></p>
+          </section>
+
+          <section class="panel">
+            <div class="panelHead"><h2>개인 증거 보관함</h2><span class="badge" id="evidenceCount">0개</span></div>
+            <p class="subtle" style="margin-top:-5px">여기 있는 단서는 본인에게만 보입니다. 공개할 증거를 직접 선택하세요.</p>
+            <div class="evidenceList" id="myEvidence"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panelHead"><h2>공개 증거 테이블</h2><span class="badge">SHARED EVIDENCE</span></div>
+            <div class="evidenceList" id="publicEvidence"></div>
+          </section>
+
+          <section class="panel votePanel hidden" id="votePanel">
+            <div class="eyebrow">FINAL ACCUSATION</div><h2 style="margin:6px 0">마지막으로 한 사람을 지목하세요.</h2>
+            <p class="subtle">투표가 완료되면 결과와 사건의 진실이 공개됩니다.</p>
+            <div class="formRow" style="margin-top:13px"><select id="voteTarget"></select><button class="dangerBtn" onclick="submitVote()">최종 지목</button></div>
+            <p id="voteStatus" class="subtle"></p>
+          </section>
+          <section class="panel resultPanel hidden" id="resultPanel"></section>
+        </div>
+
+        <aside class="sideCol">
+          <section class="panel">
+            <div class="panelHead"><h2>네 명의 용의자</h2><span class="badge" id="playerProgress">0 / 4 행동 완료</span></div>
+            <div class="meter" style="margin:-5px 0 13px"><span id="playerMeter"></span></div>
+            <div class="suspectList" id="suspectList"></div>
+            <p class="subtle" style="margin:12px 0 0">의심도는 공개 지목과 공개된 일부 단서에 따라 변합니다. 범인이라는 확정 표시는 아닙니다.</p>
+          </section>
+
+          <section class="panel">
+            <div class="panelHead"><h2>응답이 필요한 요청</h2><span class="badge goldBadge" id="inboxCount">0</span></div>
+            <p class="subtle" style="margin-top:-5px">다른 인물의 질문과 비밀 거래가 도착하면 여기 표시됩니다.</p>
+            <div id="inbox"><div class="evidenceEmpty">아직 도착한 요청이 없습니다.</div></div>
+          </section>
+
+          <section class="panel">
+            <div class="panelHead"><h2>사건 타임라인</h2><span class="badge">LIVE</span></div>
+            <div class="feed" id="activityFeed"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panelHead"><h2>현장 대화</h2><span class="badge">OPEN CHAT</span></div>
+            <div class="chatBox" id="chatBox"></div>
+            <div class="chatSend"><input class="field" id="chatInput" maxlength="300" placeholder="의심되는 점을 이야기하세요"><button class="primary" onclick="sendChat()">전송</button></div>
+          </section>
+        </aside>
+      </div>
+    </section>
+  </section>
+
+  <footer class="footer"><span>CASE FILES · SOCIAL DEDUCTION EXPERIMENT</span><span>네 사람 중 한 명은 진실을 숨기고 있습니다.</span></footer>
+</main>
+
 <script>
-let code='',pid='',state=null,timer=null;const $=id=>document.getElementById(id);async function api(url,data){const r=await fetch('/api/'+url,{method:data?'POST':'GET',headers:{'content-type':'application/json'},body:data?JSON.stringify(data):undefined});const j=await r.json();if(!r.ok)throw Error(j.error||'요청 실패');return j}function error(e){$('msg').textContent=e.message}
-async function enter(path){try{const x=await api(path,{name:$('name').value});code=x.code;pid=x.pid;$('lobby').classList.add('hidden');$('game').classList.remove('hidden');await refresh();timer=setInterval(refresh,1500)}catch(e){error(e)}}
-function solo(){enter('solo')}function create(){enter('create')}async function join(){try{const x=await api('join',{name:$('name').value,code:$('code').value.trim().toUpperCase()});code=x.code;pid=x.pid;$('lobby').classList.add('hidden');$('game').classList.remove('hidden');await refresh();timer=setInterval(refresh,1500)}catch(e){error(e)}}
-async function act(){try{await api('action',{code,pid,action:$('action').value,target:$('target').value});await refresh()}catch(e){$('acthint').textContent=e.message}}
-async function sendChat(){const msg=$('chatmsg').value.trim();if(!msg)return;try{await api('chat',{code,pid,msg});$('chatmsg').value='';await refresh()}catch(e){error(e)}}
-async function vote(){try{await api('vote',{code,pid,target:$('vote').value});await refresh()}catch(e){error(e)}}
-async function refresh(){try{state=await api('room?code='+code+'&pid='+pid);render()}catch(e){$('acthint').textContent=e.message}}
-function render(){const s=state;$('roomcode').textContent=s.code;$('casetitle').textContent=s.case?.title||'플레이어 대기 중';$('caseplace').textContent=s.case?.place||'4명이 모이면 수사가 시작됩니다.';$('round').textContent=s.phase==='vote'||s.phase==='done'?'종료':' '+s.round+' / 5';$('role').textContent=s.me?.role==='범인'?'당신은 범인입니다.':'당신은 탐정입니다.';$('victim').textContent=s.case?'피해자: '+s.case.victim:'';$('suspects').innerHTML=(s.case?.suspects||[]).map((n,i)=>'<div class="seat"><span class="tag">SUSPECT 0'+(i+1)+'</span><br>'+n+'</div>').join('');$('players').innerHTML=s.players.map(p=>'<div class="seat">'+p.name+(p.bot?' · AI':'')+'<small>'+(p.acted?'행동 완료':'대기 중')+'</small></div>').join('');$('clues').innerHTML=(s.case?.clues||[]).map((c,i)=>'<div class="clue"><span class="tag">EVIDENCE 0'+(i+1)+'</span><br>'+c+'</div>').join('');$('log').innerHTML=s.log.map(x=>'<div class="logitem"><span class="tag">'+x.time+'</span><br>'+x.msg+'</div>').join('');$('chat').innerHTML=s.chat.map(x=>'<div class="chatline"><b>'+x.name+'</b> <small class="muted">'+x.time+'</small><br>'+esc(x.msg)+'</div>').join('');$('actbtn').disabled=s.phase!=='play'||s.me.acted;$('acthint').textContent=s.phase==='play'?(s.me.acted?'행동을 제출했습니다. 다른 플레이어를 기다리는 중입니다.':'이번 라운드의 행동을 선택하세요.'):'수사가 종료되었습니다.';$('voteBox').classList.toggle('hidden',s.phase!=='vote');$('vote').innerHTML=(s.case?.suspects||[]).map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('');if(s.phase==='done'){$('result').classList.remove('hidden');$('result').innerHTML='<h2>수사 결과</h2><p class="'+(s.result.caught?'success':'danger')+'">'+(s.result.caught?'범인을 찾아냈습니다.':'범인을 놓쳤습니다.')+'</p><p>범인: <b>'+s.result.culprit+'</b></p><p>'+s.result.solution+'</p>'}else $('result').classList.add('hidden')}
-function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-</script></body></html>
+let roomCode='',playerId='',gameState=null,pollTimer=null,lastFeedCount=0;
+const $=id=>document.getElementById(id);
+const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+async function api(endpoint,data){
+  const response=await fetch('/api/'+endpoint,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});
+  const payload=await response.json();if(!response.ok)throw new Error(payload.error||'요청을 처리하지 못했습니다.');return payload;
+}
+function showError(message){$('homeError').textContent=message}
+function saveSession(){try{localStorage.setItem('caseFilesSession',JSON.stringify({roomCode,playerId}))}catch(e){}}
+function loadSession(){try{const item=JSON.parse(localStorage.getItem('caseFilesSession')||'null');if(item?.roomCode&&item?.playerId){roomCode=item.roomCode;playerId=item.playerId;return true}}catch(e){}return false}
+async function enterSession(endpoint,payload){
+  try{const result=await api(endpoint,payload);roomCode=result.code;playerId=result.pid;saveSession();$('home').classList.add('hidden');$('room').classList.remove('hidden');startPolling();await refreshRoom()}
+  catch(error){showError(error.message)}
+}
+function createSolo(){const name=$('playerName').value.trim()||'플레이어';enterSession('solo',{name})}
+function createRoom(){const name=$('playerName').value.trim()||'플레이어';enterSession('create',{name})}
+function joinRoom(){const name=$('playerName').value.trim()||'플레이어',code=$('joinCode').value.trim().toUpperCase();if(code.length!==6)return showError('6자리 방 코드를 입력해 주세요.');enterSession('join',{name,code})}
+function copyCode(){navigator.clipboard?.writeText(roomCode).then(()=>{$('waitingText').textContent='방 코드를 복사했습니다.'}).catch(()=>{$('waitingText').textContent='방 코드: '+roomCode})}
+function leaveRoom(){stopPolling();roomCode='';playerId='';gameState=null;try{localStorage.removeItem('caseFilesSession')}catch(e){}$('room').classList.add('hidden');$('home').classList.remove('hidden')}
+function startPolling(){stopPolling();pollTimer=setInterval(refreshRoom,1800)}
+function stopPolling(){if(pollTimer)clearInterval(pollTimer);pollTimer=null}
+async function refreshRoom(){if(!roomCode||!playerId)return;try{gameState=await api('room?code='+encodeURIComponent(roomCode)+'&pid='+encodeURIComponent(playerId));renderRoom()}catch(error){$('actionNotice').textContent=error.message}}
+function renderRoom(){
+  const s=gameState;$('roomCode').textContent=s.code;
+  if(s.phase==='lobby'){$('waitingRoom').classList.remove('hidden');$('playScreen').classList.add('hidden');$('waitingSeats').innerHTML=Array.from({length:4},(_,i)=>{const p=s.players[i];return '<div class="seat"><div class="seatNo">0'+(i+1)+'</div><strong>'+ (p?esc(p.name):'참가 대기 중')+'</strong><small>'+(p?'참가 완료':'초대 링크/코드 필요')+'</small></div>'}).join('');$('waitingText').textContent=s.players.length+' / 4명 참가 · 네 번째 플레이어가 들어오면 자동으로 시작합니다.';return}
+  $('waitingRoom').classList.add('hidden');$('playScreen').classList.remove('hidden');
+  const c=s.case,m=s.me;
+  $('caseGenre').textContent=esc(c.genre)+' · '+(s.phase==='done'?'CASE CLOSED':'ACTIVE INVESTIGATION');
+  $('caseTitle').textContent=c.title;$('casePlace').textContent=c.place;$('caseOpening').textContent=c.opening;
+  $('caseFacts').innerHTML=(c.facts||[]).map(x=>'<div class="fact">• '+esc(x)+'</div>').join('');
+  $('myCharacterTitle').textContent=m.roleTitle;$('myCharacterName').textContent=m.characterName+' · '+m.name;
+  $('mySecret').textContent=m.secret;$('myGoal').textContent=m.goal;
+  $('roleBadge').textContent=m.isCulprit?'범인 — 정체 비공개':'용의자 — 진실 추적';
+  $('roleBadge').className='badge '+(m.isCulprit?'redBadge':'goldBadge');
+  $('secretHeading').textContent=m.isCulprit?'범인 전용 기밀 — 들키지 마세요':'본인만 아는 비밀 — 공개 시점을 선택하세요';
+  $('roundNumber').textContent=s.phase==='vote'||s.phase==='done'?'VOTE':String(s.round).padStart(2,'0')+' / 05';
+  $('roundMeter').style.width=(s.phase==='vote'||s.phase==='done'?100:(s.round/5)*100)+'%';
+  $('phaseText').textContent=s.phase==='vote'?'FINAL VOTE':s.phase==='done'?'CASE CLOSED':'ROUND '+s.round;
+  $('phaseHeadline').textContent=s.phase==='vote'?'모든 진술이 끝났습니다. 이제 한 사람을 지목하세요.':s.phase==='done'?'사건이 종결됐습니다.':'각자의 행동을 기다리고 있습니다.';
+  $('phaseHint').textContent=s.phase==='vote'?'최종 투표 결과가 나오면 사건의 진실이 공개됩니다.':s.phase==='done'?'새 게임은 홈 화면에서 다시 시작할 수 있습니다.':'행동은 라운드마다 한 번, 대화와 요청 응답은 별도입니다.';
+  renderPlayers(s);renderActions(s);renderEvidence(s);renderInbox(s);renderFeed(s);renderChat(s);renderVote(s);
+}
+function renderPlayers(s){
+  const done=s.players.filter(p=>p.acted).length;$('playerProgress').textContent=done+' / 4 행동 완료';$('playerMeter').style.width=(done/4*100)+'%';
+  $('suspectList').innerHTML=s.players.map(p=>'<div class="suspectRow"><div class="avatar">'+esc((p.characterName||p.name||'?').slice(0,1))+'</div><div><strong>'+esc(p.name)+(p.isMe?' · 나':'')+'</strong><small>'+(p.characterIndex===undefined?'역할 배정 대기':esc(p.characterName)+' · '+esc(p.roleTitle))+(p.bot?' · 자동 플레이':'')+'</small><div class="suspectMeter"><span style="width:'+Math.min(100,p.suspicion*13)+'%"></span></div></div><div class="status '+(p.acted?'done':'')+'">'+(p.acted?'행동 완료':'행동 대기')+'<br><small>의심 '+p.suspicion+'</small></div></div>').join('');
+}
+const ACTIONS=[
+  {type:'search',icon:'⌕',name:'장소 수색',desc:'현장을 뒤져 개인 단서를 확보합니다.'},
+  {type:'question',icon:'?',name:'인물 추궁',desc:'한 사람에게 공개 질문을 보내 답변을 요구합니다.'},
+  {type:'publish',icon:'▤',name:'증거 공개',desc:'내가 가진 단서를 모두가 보게 만듭니다.'},
+  {type:'trade',icon:'⇄',name:'비밀 거래',desc:'증거 공유를 조건으로 다른 인물과 거래합니다.'},
+  {type:'rumor',icon:'〰',name:'소문 흘리기',desc:'한 사람에게 의혹을 씌웁니다. 사실 여부는 불명.'},
+  {type:'accuse',icon:'⚑',name:'공개 지목',desc:'한 사람을 공개적으로 의심해 압박합니다.'},
+  {type:'defend',icon:'◇',name:'알리바이 방어',desc:'자신에게 쌓인 의심을 낮춥니다.'}
+];
+function renderActions(s){
+  const m=s.me,disabled=m.acted||s.phase!=='play';
+  let items=ACTIONS.slice();if(m.isCulprit)items.push({type:'sabotage',icon:'✕',name:'증거 훼손',desc:'공개된 증거 하나를 훼손합니다. 범인 전용, 1회.'});
+  $('actionGrid').innerHTML=items.map(a=>'<button class="actionCard" '+(disabled?'disabled':'')+' onclick="openAction(\''+a.type+'\')"><span class="actionIcon">'+a.icon+'</span><strong>'+a.name+'</strong><small>'+a.desc+'</small></button>').join('');
+  $('actionStatus').textContent=s.phase==='vote'?'최종 투표':s.phase==='done'?'사건 종료':m.acted?'이번 라운드 행동 완료':'이번 라운드 행동 가능';
+  $('actionStatus').className='badge '+(m.acted?'greenBadge':'goldBadge');
+  if(disabled){$('actionForm').classList.add('hidden');$('actionNotice').textContent=m.acted?'행동을 제출했습니다. 다른 용의자의 진행 상황을 확인하거나 대화해 보세요.':'현재는 행동할 수 없습니다.'}
+  else $('actionNotice').textContent='행동을 선택하면 이곳에 구체적인 선택지가 나타납니다.';
+}
+function targetOptions(s){return s.players.filter(p=>!p.isMe).map(p=>'<option value="'+p.id+'">'+esc(p.name)+' — '+esc(p.characterName)+'</option>').join('')}
+function evidenceOptions(s){return s.me.evidence.map(e=>'<option value="'+e.id+'">'+esc(e.title)+' · '+esc(e.place)+'</option>').join('')}
+function openAction(type){
+  const s=gameState;if(s.me.acted||s.phase!=='play')return;
+  let html='',title='';
+  if(type==='search'){title='어디를 수색할까요?';html='<div class="fieldGroup"><label>수색 장소</label><select id="fLocation">'+s.case.places.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select></div><p class="subtle">발견한 단서는 우선 개인 보관함에 들어갑니다. 공개할지는 나중에 정할 수 있습니다.</p>'}
+  if(type==='question'){title='누구를 추궁할까요?';html='<div class="fieldGroup"><label>질문 대상</label><select id="fTarget">'+targetOptions(s)+'</select></div><div class="fieldGroup"><label>질문 내용</label><select id="fPrompt"><option>사건 당시 어디에 있었습니까? 알리바이를 설명해 주세요.</option><option>피해자와 마지막으로 나눈 대화는 무엇입니까?</option><option>당신이 숨기고 있는 물건이나 문서는 무엇입니까?</option><option>이 증거와 당신의 진술이 모순됩니다. 어떻게 설명하겠습니까?</option></select></div><p class="subtle">상대에게 응답 요청이 도착합니다. 답변을 피하거나 반박할 수도 있습니다.</p>'}
+  if(type==='publish'){title='어떤 증거를 공개할까요?';html=s.me.evidence.length?'<div class="fieldGroup"><label>공개할 증거</label><select id="fEvidence">'+evidenceOptions(s)+'</select></div><p class="subtle">증거를 공개하면 모든 플레이어의 공개 증거 테이블에 추가됩니다. 관련 인물의 의심도가 올라갈 수 있습니다.</p>':'<p class="subtle">아직 개인 증거가 없습니다. 먼저 장소를 수색하세요.</p>'}
+  if(type==='trade'){title='누구와 무엇을 거래할까요?';html=s.me.evidence.length?'<div class="fieldGroup"><label>거래 상대</label><select id="fTarget">'+targetOptions(s)+'</select></div><div class="fieldGroup"><label>공유할 증거</label><select id="fEvidence">'+evidenceOptions(s)+'</select></div><div class="fieldGroup"><label>거래 제안</label><input class="field" id="fMessage" maxlength="180" value="이 증거를 공유할 테니 당신이 알고 있는 사실도 알려주세요."></div><p class="subtle">상대가 수락하면 선택한 증거를 전달합니다. 거절할 수도 있습니다.</p>':'<p class="subtle">거래할 단서가 없습니다. 먼저 장소를 수색하세요.</p>'}
+  if(type==='rumor'){title='누구에 대한 의혹을 퍼뜨릴까요?';html='<div class="fieldGroup"><label>대상</label><select id="fTarget">'+targetOptions(s)+'</select></div><div class="fieldGroup"><label>흘릴 소문</label><select id="fRumor"><option>사건 직후 현장을 떠났다는 목격담이 있습니다.</option><option>피해자와 금전 문제로 크게 다퉜다고 합니다.</option><option>자신의 알리바이를 증명할 사람이 없다고 합니다.</option></select></div><p class="subtle">소문은 한 게임에 한 번만 사용할 수 있습니다. 사실이 아니어도 수사를 흔들 수 있지만, 다른 플레이어가 거짓임을 밝혀낼 수도 있습니다.</p>'}
+  if(type==='accuse'){title='누구를 공개 지목할까요?';html='<div class="fieldGroup"><label>지목 대상</label><select id="fTarget">'+targetOptions(s)+'</select></div><p class="subtle">대상자의 의심도가 크게 오릅니다. 공개 지목은 한 게임에 한 번만 가능합니다.</p>'}
+  if(type==='defend'){title='알리바이를 다시 진술합니다';html='<p class="subtle">자신에게 쌓인 의심도를 낮춥니다. 게임 중 한 번 사용할 수 있습니다.</p>'}
+  if(type==='sabotage'){title='어떤 증거를 훼손할까요?';html=s.publicEvidence.length?'<div class="fieldGroup"><label>훼손할 공개 증거</label><select id="fEvidence">'+s.publicEvidence.map(e=>'<option value="'+e.id+'">'+esc(e.title)+'</option>').join('')+'</select></div><p class="subtle">범인만 사용할 수 있는 특별 행동입니다. 훼손된 증거는 모두에게 상태가 표시됩니다.</p>':'<p class="subtle">훼손할 공개 증거가 없습니다. 다른 사람이 증거를 공개한 뒤 사용할 수 있습니다.</p>'}
+  const cannot=html.startsWith('<p class="subtle">아직')||html.startsWith('<p class="subtle">거래할')||html.startsWith('<p class="subtle">훼손할');
+  $('actionForm').innerHTML='<div class="panelHead"><h3>'+title+'</h3><button class="tinyBtn" onclick="closeAction()">닫기</button></div>'+html+(cannot?'':'<div class="formRow" style="margin-top:13px"><button class="primary" onclick="submitAction(\''+type+'\')">이 행동 선택하기</button><button class="secondary" onclick="closeAction()">취소</button></div>');
+  $('actionForm').classList.remove('hidden');$('actionForm').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function closeAction(){$('actionForm').classList.add('hidden')}
+function getValue(id){return $(id)?.value||''}
+async function submitAction(type){
+  const data={code:roomCode,pid:playerId,type};
+  if(type==='search')data.location=getValue('fLocation');
+  if(['question','trade','rumor','accuse'].includes(type))data.target=getValue('fTarget');
+  if(type==='question')data.prompt=getValue('fPrompt');
+  if(type==='publish'||type==='trade'||type==='sabotage')data.evidenceId=getValue('fEvidence');
+  if(type==='trade')data.message=getValue('fMessage');
+  if(type==='rumor')data.rumor=getValue('fRumor');
+  try{await api('action',data);closeAction();$('actionNotice').textContent='행동을 제출했습니다. 다른 플레이어의 진행을 확인하세요.';await refreshRoom()}
+  catch(error){$('actionNotice').textContent=error.message}
+}
+function renderEvidence(s){
+  $('evidenceCount').textContent=s.me.evidence.length+'개';
+  $('myEvidence').innerHTML=s.me.evidence.length?s.me.evidence.map(e=>'<div class="evidenceCard"><div class="evidenceTop"><strong>'+esc(e.title)+'</strong><span class="badge goldBadge">개인 단서</span></div><p>'+esc(e.text)+'</p><div class="evidenceFoot">발견 장소 · '+esc(e.place)+'</div><button class="tinyBtn" style="margin-top:8px" onclick="quickPublish(\''+e.id+'\')">이 증거 공개하기</button></div>').join(''):'<div class="evidenceEmpty">아직 확보한 단서가 없습니다.<br>장소 수색을 통해 개인 단서를 찾아보세요.</div>';
+  $('publicEvidence').innerHTML=s.publicEvidence.length?s.publicEvidence.map(e=>'<div class="evidenceCard"><div class="evidenceTop"><strong>'+esc(e.title)+'</strong><span class="badge '+(e.damaged?'redBadge':'greenBadge')+'">'+(e.damaged?'훼손됨':'공개됨')+'</span></div><p>'+(e.damaged?'누군가 증거를 훼손해 내용을 확인할 수 없습니다.':esc(e.text))+'</p><div class="evidenceFoot">발견 장소 · '+esc(e.place)+' · 공개자 '+esc(e.presenter)+'</div></div>').join(''):'<div class="evidenceEmpty">아직 공개된 증거가 없습니다.<br>개인 단서를 공개하거나 다른 인물과 공유하세요.</div>';
+}
+function renderInbox(s){
+  $('inboxCount').textContent=s.inbox.length;
+  $('inbox').innerHTML=s.inbox.length?s.inbox.map(r=>'<div class="inboxItem"><div class="eyebrow">'+(r.type==='question'?'PUBLIC QUESTION':'SECRET DEAL')+' · ROUND '+r.round+'</div><strong>'+esc(r.fromName)+'의 '+(r.type==='question'?'질문':'거래 제안')+'</strong><p>'+esc(r.prompt)+'</p>'+(r.type==='question'?'<div class="fieldGroup"><label>응답 선택</label><select id="replyChoice_'+r.id+'"><option value="truth">답변한다</option><option value="deny">반박한다</option><option value="refuse">답변을 거부한다</option></select></div><div class="fieldGroup"><textarea id="replyText_'+r.id+'" placeholder="자신의 진술을 입력하세요. 일부만 공개하거나 거짓말을 할 수도 있습니다."></textarea></div><button class="primary wide" onclick="respond(\''+r.id+'\',\'question\')">답변 보내기</button>':'<p class="subtle">증거 제목: '+esc(r.evidenceTitle||'비공개 단서')+'</p><div class="inboxActions"><button class="primary" onclick="respond(\''+r.id+'\',\'accept\')">거래 수락</button><button class="secondary" onclick="respond(\''+r.id+'\',\'decline\')">거절</button></div>')+'</div>').join(''):'<div class="evidenceEmpty">아직 도착한 요청이 없습니다.</div>';
+}
+async function respond(id,type){
+  const payload={code:roomCode,pid:playerId,requestId:id};
+  if(type==='question'){payload.choice=getValue('replyChoice_'+id);payload.message=getValue('replyText_'+id).trim()||'지금은 답변하지 않겠습니다.'}
+  else payload.choice=type==='accept'?'accept':'decline';
+  try{await api('respond',payload);await refreshRoom()}catch(error){$('inbox').insertAdjacentHTML('afterbegin','<p class="red">'+esc(error.message)+'</p>')}
+}
+function renderFeed(s){
+  $('activityFeed').innerHTML=s.feed.map(e=>'<div class="feedItem '+esc(e.kind)+'"><time>'+esc(e.time)+'</time><p>'+esc(e.text)+'</p></div>').join('');
+}
+function renderChat(s){
+  const box=$('chatBox'),nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<45;
+  box.innerHTML=s.chat.map(m=>'<div class="chatMessage"><strong>'+esc(m.name)+'</strong><time>'+esc(m.time)+'</time><p>'+esc(m.msg)+'</p></div>').join('')||'<div class="subtle">대화가 시작되면 여기에 표시됩니다.</div>';
+  if(nearBottom)box.scrollTop=box.scrollHeight;
+}
+async function sendChat(){const input=$('chatInput'),msg=input.value.trim();if(!msg)return;try{await api('chat',{code:roomCode,pid:playerId,msg});input.value='';await refreshRoom()}catch(error){$('actionNotice').textContent=error.message}}
+async function quickPublish(id){try{await api('action',{code:roomCode,pid:playerId,type:'publish',evidenceId:id});await refreshRoom()}catch(error){$('actionNotice').textContent=error.message}}
+function renderVote(s){
+  $('votePanel').classList.toggle('hidden',s.phase!=='vote');$('resultPanel').classList.toggle('hidden',s.phase!=='done');
+  $('voteTarget').innerHTML=s.players.map(p=>'<option value="'+p.characterIndex+'">'+esc(p.characterName)+' — '+esc(p.roleTitle)+'</option>').join('');
+  $('voteStatus').textContent='현재 '+s.votes+' / 4명이 투표했습니다.';
+  if(s.phase==='done'&&s.result){
+    const r=s.result;$('resultPanel').innerHTML='<div class="eyebrow">THE TRUTH IS OUT</div><h2 style="font:30px Georgia;margin:8px 0">'+(r.caught?'진범을 찾아냈습니다.':'범인이 수사망을 빠져나갔습니다.')+'</h2><p class="story">범인: <b class="gold">'+esc(r.culpritName)+'</b></p><p class="subtle">'+esc(r.solution)+'</p><div class="facts">'+r.counts.map((n,i)=>'<div class="fact">'+esc(s.case.suspects[i].name)+' · '+n+'표</div>').join('')+'</div><p class="subtle" style="margin-top:13px">사건이 종료됐습니다. 새 게임을 시작하려면 홈으로 돌아가세요.</p><button class="secondary" onclick="leaveRoom()">홈으로 돌아가기</button>';
+  }
+}
+async function submitVote(){try{await api('vote',{code:roomCode,pid:playerId,target:Number(getValue('voteTarget'))});await refreshRoom()}catch(error){$('voteStatus').textContent=error.message}}
+$('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});
+$('joinCode').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'')});
+window.addEventListener('load',async()=>{if(loadSession()){$('home').classList.add('hidden');$('room').classList.remove('hidden');startPolling();await refreshRoom()}});
+</script>
+</body>
+</html>
