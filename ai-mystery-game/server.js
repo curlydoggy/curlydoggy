@@ -95,8 +95,45 @@ function send(res,status,obj){res.writeHead(status,{'content-type':'application/
 function readBody(req){return new Promise((resolve,reject)=>{let raw='';req.on('data',c=>raw+=c);req.on('end',()=>{try{resolve(JSON.parse(raw||'{}'))}catch(e){reject(e)}})})}
 function add(r,text,kind='event'){r.feed.unshift({id:uid(),time:new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}),text,kind});r.feed=r.feed.slice(0,100)}
 function stopPhaseTimer(r){if(r.phaseTimer)clearTimeout(r.phaseTimer);r.phaseTimer=null;r.phaseEndsAt=null}
-function startPhaseTimer(r,seconds,onExpire){stopPhaseTimer(r);r.phaseDuration=seconds;r.phaseEndsAt=Date.now()+seconds*1000;r.phaseTimer=setTimeout(()=>{r.phaseTimer=null;r.phaseEndsAt=null;onExpire()},seconds*1000)}
-function startActionWindow(r){startPhaseTimer(r,120,()=>{if(r.phase!=='play')return;for(const p of r.players.filter(x=>!x.acted)){p.acted=true;p.intent='';p.lastAction='timeout';add(r,p.name+'의 행동 시간이 끝났습니다. 이번 라운드는 행동 없이 넘어갑니다.','thinking')}advanceRound(r)})}
+function processPhaseDeadline(r){
+  if(!r||!r.phaseEndsAt)return false;
+  if(Date.now()<r.phaseEndsAt){
+    if(r.phaseTimer)clearTimeout(r.phaseTimer);
+    r.phaseTimer=setTimeout(()=>processPhaseDeadline(r),Math.max(25,r.phaseEndsAt-Date.now()+25));
+    return false;
+  }
+  const expiredPhase=r.phase;
+  if(r.phaseTimer)clearTimeout(r.phaseTimer);
+  r.phaseTimer=null;r.phaseEndsAt=null;
+  if(expiredPhase==='play'){
+    const late=r.players.filter(x=>!x.acted);
+    late.forEach(p=>{
+      p.acted=true;p.intent='';p.lastAction='timeout';p.lastActionRound=r.round;
+      p.missedTurns=(p.missedTurns||0)+1;p.suspicion=(p.suspicion||0)+2;
+      add(r,p.name+'이(가) 행동 시간을 넘겼습니다. 무행동 패널티로 의심도 +2가 적용됐습니다.','penalty');
+    });
+    add(r,'행동 시간이 종료되어 자동으로 토론 단계로 넘어갑니다.','major');
+    advanceRound(r);return true;
+  }
+  if(expiredPhase==='talk'){
+    add(r,'토론 시간이 종료됐습니다. 다음 라운드로 진행합니다.','major');
+    advanceRound(r);return true;
+  }
+  if(expiredPhase==='vote'){
+    for(const p of r.players)if(r.votes[p.id]===undefined){
+      const target=r.players.filter(x=>x.id!==p.id).sort((a,b)=>b.suspicion-a.suspicion)[0];
+      if(target)r.votes[p.id]=target.characterIndex;
+    }
+    add(r,'투표 시간이 종료되어 미투표 인물의 선택을 자동 처리했습니다.','major');
+    finishVote(r);return true;
+  }
+  return false;
+}
+function startPhaseTimer(r,seconds){
+  stopPhaseTimer(r);r.phaseDuration=seconds;r.phaseEndsAt=Date.now()+seconds*1000;
+  r.phaseTimer=setTimeout(()=>processPhaseDeadline(r),seconds*1000+25);
+}
+function startActionWindow(r){startPhaseTimer(r,120)}
 function botDiscussion(r){r.players.filter(p=>p.bot).forEach((p,i)=>setTimeout(()=>{if(r.phase!=='talk')return;const target=r.players.filter(x=>x.id!==p.id).sort((a,b)=>b.suspicion-a.suspicion)[0];const lines=p.isCulprit?['지금 나온 단서만으로 누군가를 단정하면 안 됩니다. 다른 사람의 비밀도 확인해야죠.','저는 사건 당시 제 업무를 보고 있었습니다. 그 사실만으로 범인이라 할 수는 없죠.','누군가 일부러 제 동선을 이상하게 보이게 만들고 있는 것 같습니다.']:[target?target.characterName+'의 알리바이와 방금 공개된 기록이 맞지 않습니다.':'각자 가진 단서를 공유해 봅시다.','증거를 혼자 가지고 있으면 의미가 없습니다. 공개할 건 공개해야 합니다.','피해자와 갈등이 있었던 건 저만이 아닙니다. 각자 숨기는 걸 말해 보세요.'];const msg=lines[(r.round+i)%lines.length];r.chat.push({id:uid(),name:p.name,msg,time:new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})});add(r,p.name+': '+msg,'chat')},1500+i*2500))}
 function botReply(r,msg){if(!r.solo)return;const bots=r.players.filter(p=>p.bot);if(!bots.length)return;const bot=bots[Math.floor(Math.random()*bots.length)];setTimeout(()=>{if(!['play','talk','vote'].includes(r.phase))return;const reply=/(범인|의심|누구|누가)/.test(msg)?(bot.isCulprit?'지금 한 사람을 몰아가는 건 위험합니다. 저보다 다른 사람들의 동선을 먼저 확인하시죠.':'저는 다른 사람들의 알리바이도 다시 확인할 필요가 있다고 봅니다.'):'그 말도 일리가 있습니다. 제가 가진 단서와 대조해 보겠습니다.';r.chat.push({id:uid(),name:bot.name,msg:reply,time:new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})});add(r,bot.name+': '+reply,'chat')},1200)}
 function shuffle(a){const x=a.slice();for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]]}return x}
@@ -154,7 +191,7 @@ function botTurn(r){
 function enterVote(r){
   stopPhaseTimer(r);r.phase='vote';add(r,'최종 심문 시간이 끝났습니다. 각자는 진범이라고 생각하는 인물을 지목해야 합니다.','major');
   for(const p of r.players.filter(x=>x.bot)){const available=r.players.slice().sort((a,b)=>b.suspicion-a.suspicion);let target=available.find(x=>x.id!==p.id);if(p.isCulprit)target=available.find(x=>x.id!==p.id&&!x.isCulprit)||target;else target=available.find(x=>x.isCulprit)||target;if(target)r.votes[p.id]=target.characterIndex}
-  startPhaseTimer(r,180,()=>{if(r.phase!=='vote')return;for(const p of r.players)if(r.votes[p.id]===undefined){const target=r.players.filter(x=>x.id!==p.id).sort((a,b)=>b.suspicion-a.suspicion)[0];if(target)r.votes[p.id]=target.characterIndex}finishVote(r)});
+  startPhaseTimer(r,180);
   finishVote(r);
 }
 function finishVote(r){
@@ -175,11 +212,12 @@ function advanceRound(r){
   add(r,'ROUND '+r.round+' — 사건 현장에 새로운 사실이 드러났습니다.','major');add(r.case.twists[r.round-2],'story');botTurn(r);startActionWindow(r);
 }
 function getRoom(r,pid){
+  processPhaseDeadline(r);
   const me=getPlayer(r,pid);
   return {
     code:r.code,phase:r.phase,round:r.round,totalRounds:5,phaseEndsAt:r.phaseEndsAt||null,phaseDuration:r.phaseDuration||0,case:r.case?getCasePublic(r.case):null,
-    players:r.players.map(p=>({id:p.id,name:p.name,bot:p.bot,characterIndex:p.characterIndex,characterName:p.characterName,roleTitle:p.roleTitle,acted:p.acted,intent:p.intent||'',lastAction:p.lastAction||'',suspicion:p.suspicion,rumorUsed:p.rumorUsed,isMe:p.id===pid})),
-    me:me?{id:me.id,name:me.name,characterIndex:me.characterIndex,characterName:me.characterName,roleTitle:me.roleTitle,secret:me.secret,motive:me.motive,alibi:me.alibi,goal:me.goal,startingClue:me.startingClue,isCulprit:me.isCulprit,acted:me.acted,rumorUsed:me.rumorUsed,accuseUsed:me.accuseUsed,defenseUsed:me.defenseUsed,sabotageUsed:me.sabotageUsed,betrayUsed:me.betrayUsed,plantUsed:me.plantUsed,evidence:me.evidence}:null,
+    players:r.players.map(p=>({id:p.id,name:p.name,bot:p.bot,characterIndex:p.characterIndex,characterName:p.characterName,roleTitle:p.roleTitle,acted:p.acted,intent:p.intent||'',lastAction:p.lastAction||'',missedTurns:p.missedTurns||0,suspicion:p.suspicion,rumorUsed:p.rumorUsed,isMe:p.id===pid})),
+    me:me?{id:me.id,name:me.name,characterIndex:me.characterIndex,characterName:me.characterName,roleTitle:me.roleTitle,secret:me.secret,motive:me.motive,alibi:me.alibi,goal:me.goal,startingClue:me.startingClue,isCulprit:me.isCulprit,acted:me.acted,missedTurns:me.missedTurns||0,rumorUsed:me.rumorUsed,accuseUsed:me.accuseUsed,defenseUsed:me.defenseUsed,sabotageUsed:me.sabotageUsed,betrayUsed:me.betrayUsed,plantUsed:me.plantUsed,evidence:me.evidence}:null,
     publicEvidence:r.publicEvidence,rumors:r.rumors,requests:r.requests.slice(0,20).map(x=>requestPublic(r,x)),
     inbox:myRequests(r,pid),feed:r.feed,chat:r.chat,publicFacts:r.case?r.case.facts:[],votes:Object.keys(r.votes).length,hasVoted:r.votes[pid]!==undefined,result:r.result
   };
@@ -207,8 +245,9 @@ async function handle(req,res){
     if(r.players.length===4)startGame(r);
     return send(res,200,{code:r.code,pid});
   }
-  const r=rooms.get(String(b.code||'').toUpperCase());if(!r)return send(res,404,{error:'방이 만료됐습니다. 새 방을 만들어 주세요.'});
-  const p=getPlayer(r,b.pid);if(!p)return send(res,403,{error:'참가자 정보를 확인할 수 없습니다.'});
+  const r=rooms.get(String(b.code||'').toUpperCase());if(!r)return send(res,404,{error:'방 정보가 사라졌습니다. 메인으로 돌아가 새 방을 만들어 주세요.'});
+  processPhaseDeadline(r);
+  const p=getPlayer(r,b.pid);if(!p)return send(res,403,{error:'참가자 정보를 확인할 수 없습니다. 메인으로 돌아가 새 방에 참가해 주세요.'});
   if(u.pathname==='/api/start'){
     if(r.phase!=='lobby')return send(res,409,{error:'이미 시작된 게임입니다.'});
     if(r.players.length!==4)return send(res,400,{error:'4명이 모여야 시작할 수 있습니다.'});
