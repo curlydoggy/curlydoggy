@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: case-files-mystery
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: base64 -d project.b64 > project.zip && unzip -oq project.zip -d . && rm -f project.zip && npm install --prefix ai-mystery-game
+    startCommand: cd ai-mystery-game && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
