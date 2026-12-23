@@ -148,7 +148,7 @@ function botTurn(r){
     else if(action==='defend'){p.suspicion=Math.max(0,p.suspicion-1);add(r,p.name+'이(가) 자신의 알리바이를 다시 진술했습니다.','action')}
     else if(action==='accuse'&&!p.accuseUsed){const target=r.players.find(x=>x.characterIndex===r.case.killer&&!x.isCulprit)||r.players.find(x=>x.id!==p.id);if(target){target.suspicion+=1;p.accuseUsed=true;add(r,p.name+'이(가) '+target.name+'을(를) 공개적으로 의심했습니다.','accuse')}}
     else add(r,p.name+'이(가) 사건 기록을 대조하고 있습니다.','action');
-    p.acted=true;
+    p.acted=true;p.lastAction=action;p.lastActionRound=r.round;
   }
 }
 function enterVote(r){
@@ -264,6 +264,15 @@ async function handle(req,res){
       ev.damaged=true;p.sabotageUsed=true;add(r,'누군가 공개 증거 "'+ev.title+'"를 훼손했습니다. 증거의 일부를 더는 확인할 수 없습니다.','major');
     }else return send(res,400,{error:'알 수 없는 행동입니다.'});
     p.acted=true;p.lastAction=type;p.lastActionRound=r.round;p.intent='';advanceRound(r);return send(res,200,{ok:true});
+  }
+  if(u.pathname==='/api/share'){
+    if(r.phase!=='talk')return send(res,409,{error:'증거 공개는 자유 토론 시간에만 가능합니다.'});
+    const ev=p.evidence.find(x=>x.id===b.evidenceId);if(!ev)return send(res,400,{error:'공개할 개인 증거를 찾을 수 없습니다.'});
+    if(r.publicEvidence.some(x=>x.sourceId===ev.sourceId))return send(res,409,{error:'이미 공개된 증거입니다.'});
+    r.publicEvidence.push({...ev,presenter:p.name});
+    if(ev.suspect!==null&&ev.suspect!==undefined){const suspect=r.players.find(x=>x.characterIndex===ev.suspect);if(suspect)suspect.suspicion+=1}
+    add(r,p.name+'이(가) 토론 중 개인 단서를 공개했습니다: '+ev.title,'evidence');
+    return send(res,200,{ok:true});
   }
   if(u.pathname==='/api/respond'){
     const reqObj=r.requests.find(x=>x.id===b.requestId&&x.status==='pending'&&x.to===p.id);if(!reqObj)return send(res,404,{error:'응답할 요청이 없습니다.'});
