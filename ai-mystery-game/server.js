@@ -93,7 +93,14 @@ const CASES = [
 function uid(){return crypto.randomBytes(5).toString('hex').toUpperCase()}
 function send(res,status,obj){res.writeHead(status,{'content-type':'application/json; charset=utf-8','access-control-allow-origin':'*'});res.end(JSON.stringify(obj))}
 function readBody(req){return new Promise((resolve,reject)=>{let raw='';req.on('data',c=>raw+=c);req.on('end',()=>{try{resolve(JSON.parse(raw||'{}'))}catch(e){reject(e)}})})}
-function add(r,text,kind='event'){r.feed.unshift({id:uid(),time:new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}),text,kind});r.feed=r.feed.slice(0,100)}
+function ensureRoomCollections(r){
+  if(!Array.isArray(r.feed))r.feed=[];
+  if(!Array.isArray(r.chat))r.chat=[];
+  if(!Array.isArray(r.players))r.players=[];
+  if(!Array.isArray(r.requests))r.requests=[];
+  if(!r.votes||typeof r.votes!=='object')r.votes={};
+}
+function add(r,text,kind='event'){ensureRoomCollections(r);r.feed.unshift({id:uid(),time:new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}),text,kind});r.feed=r.feed.slice(0,100)}
 function stopPhaseTimer(r){if(r.phaseTimer)clearTimeout(r.phaseTimer);r.phaseTimer=null;r.phaseEndsAt=null}
 function processPhaseDeadline(r){
   if(!r||!r.phaseEndsAt)return false;
@@ -212,7 +219,7 @@ function advanceRound(r){
   add(r,'ROUND '+r.round+' — 사건 현장에 새로운 사실이 드러났습니다.','major');add(r.case.twists[r.round-2],'story');botTurn(r);startActionWindow(r);
 }
 function getRoom(r,pid){
-  processPhaseDeadline(r);
+  ensureRoomCollections(r);processPhaseDeadline(r);
   const me=getPlayer(r,pid);
   return {
     code:r.code,phase:r.phase,round:r.round,totalRounds:5,phaseEndsAt:r.phaseEndsAt||null,phaseDuration:r.phaseDuration||0,case:r.case?getCasePublic(r.case):null,
@@ -246,7 +253,7 @@ async function handle(req,res){
     return send(res,200,{code:r.code,pid});
   }
   const r=rooms.get(String(b.code||'').toUpperCase());if(!r)return send(res,404,{error:'방 정보가 사라졌습니다. 메인으로 돌아가 새 방을 만들어 주세요.'});
-  processPhaseDeadline(r);
+  ensureRoomCollections(r);processPhaseDeadline(r);
   const p=getPlayer(r,b.pid);if(!p)return send(res,403,{error:'참가자 정보를 확인할 수 없습니다. 메인으로 돌아가 새 방에 참가해 주세요.'});
   if(u.pathname==='/api/start'){
     if(r.phase!=='lobby')return send(res,409,{error:'이미 시작된 게임입니다.'});
