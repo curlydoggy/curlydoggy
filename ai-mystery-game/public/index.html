@@ -338,7 +338,10 @@ async function quickPublish(id){
 }
 function renderVote(s){
   $('votePanel').classList.toggle('hidden',s.phase!=='vote');$('resultPanel').classList.toggle('hidden',s.phase!=='done');
-  $('voteTarget').innerHTML=s.players.map(p=>'<option value="'+p.characterIndex+'">'+esc(p.characterName)+' — '+esc(p.roleTitle)+'</option>').join('');
+  const previous=$('voteTarget').value,candidates=s.players.filter(p=>!p.isMe);
+  $('voteTarget').innerHTML=candidates.map(p=>'<option value="'+p.characterIndex+'">'+esc(p.characterName)+' — '+esc(p.roleTitle)+'</option>').join('');
+  if(candidates.some(p=>String(p.characterIndex)===previous))$('voteTarget').value=previous;
+  else if(candidates.length)$('voteTarget').value=String(candidates[0].characterIndex);
   $('voteStatus').textContent=s.hasVoted?'투표가 접수됐습니다. 다른 사람의 지목을 기다리는 중입니다.':'현재 '+s.votes+' / 4명이 투표했습니다. · 최종 지목은 한 번만 가능합니다.';
   $('voteTarget').disabled=!!s.hasVoted;$('votePanel').querySelector('button.dangerBtn').disabled=!!s.hasVoted;$('votePanel').querySelector('button.dangerBtn').textContent=s.hasVoted?'지목 완료':'최종 지목';
   if(s.phase==='done'&&s.result){
