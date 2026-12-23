@@ -123,7 +123,7 @@ function createRequest(r,from,to,type,prompt,evidence){
 function startGame(r){
   const c=CASES[Math.floor(Math.random()*CASES.length)];r.case=c;r.phase='play';r.round=1;r.discovered=[];r.publicEvidence=[];r.rumors=[];r.requests=[];r.chat=[];r.votes={};r.result=null;
   const ordered=shuffle(r.players);
-  ordered.forEach((p,i)=>{p.characterIndex=i;p.acted=false;p.suspicion=0;p.evidence=[];p.rumorUsed=false;p.accuseUsed=false;p.sabotageUsed=false;p.defenseUsed=false;p.secret=c.suspects[i].secret;p.motive=c.suspects[i].motive;p.alibi=c.suspects[i].alibi;p.goal=c.suspects[i].goal;p.startingClue=c.suspects[i].clue;p.isCulprit=i===c.killer;p.roleTitle=c.suspects[i].title;p.characterName=c.suspects[i].name;});
+  ordered.forEach((p,i)=>{p.characterIndex=i;p.acted=false;p.suspicion=0;p.evidence=[];p.rumorUsed=false;p.accuseUsed=false;p.sabotageUsed=false;p.defenseUsed=false;p.secret=c.suspects[i].secret;p.motive=c.suspects[i].motive;p.alibi=c.suspects[i].alibi;p.goal=c.suspects[i].goal;p.startingClue=c.suspects[i].clue;p.evidence=[{id:uid(),sourceId:'personal-'+i,title:'개인 기록에서 찾은 단서',text:p.startingClue,place:'개인 소지품',suspect:null,owner:p.name}];p.isCulprit=i===c.killer;p.roleTitle=c.suspects[i].title;p.characterName=c.suspects[i].name;});
   add(r,'사건 발생 — '+c.title+' / '+c.place,'major');add(r,c.opening,'story');add(r,'네 사람 모두 용의자입니다. 각자 자신의 비밀을 지키면서 진범을 밝혀내세요.','major');
   botTurn(r);
 }
@@ -177,7 +177,7 @@ function getRoom(r,pid){
   return {
     code:r.code,phase:r.phase,round:r.round,totalRounds:5,case:r.case?getCasePublic(r.case):null,
     players:r.players.map(p=>({id:p.id,name:p.name,bot:p.bot,characterIndex:p.characterIndex,characterName:p.characterName,roleTitle:p.roleTitle,acted:p.acted,suspicion:p.suspicion,rumorUsed:p.rumorUsed,isMe:p.id===pid})),
-    me:me?{id:me.id,name:me.name,characterIndex:me.characterIndex,characterName:me.characterName,roleTitle:me.roleTitle,secret:me.secret,motive:me.motive,alibi:me.alibi,goal:me.goal,startingClue:me.startingClue,isCulprit:me.isCulprit,acted:me.acted,evidence:me.evidence}:null,
+    me:me?{id:me.id,name:me.name,characterIndex:me.characterIndex,characterName:me.characterName,roleTitle:me.roleTitle,secret:me.secret,motive:me.motive,alibi:me.alibi,goal:me.goal,motive:me.motive,alibi:me.alibi,startingClue:me.startingClue,isCulprit:me.isCulprit,acted:me.acted,rumorUsed:me.rumorUsed,accuseUsed:me.accuseUsed,defenseUsed:me.defenseUsed,sabotageUsed:me.sabotageUsed,evidence:me.evidence}:null,
     publicEvidence:r.publicEvidence,rumors:r.rumors,requests:r.requests.slice(0,20).map(x=>requestPublic(r,x)),
     inbox:myRequests(r,pid),feed:r.feed,chat:r.chat,publicFacts:r.case?r.case.facts:[],votes:Object.keys(r.votes).length,result:r.result
   };
