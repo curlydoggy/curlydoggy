@@ -212,11 +212,11 @@ function advanceRound(r){
   if(r.phase==='play'){
     if(!r.players.every(p=>p.acted))return;
     stopPhaseTimer(r);r.phase='talk';r.players.forEach(p=>p.intent='');add(r,'ROUND '+r.round+' — 행동이 접수됐습니다. 이제 4분 동안 단서를 공개하고 서로의 알리바이를 대조하세요.','major');
-    startPhaseTimer(r,240,()=>advanceRound(r));botDiscussion(r);return;
+    startPhaseTimer(r,240);botDiscussion(r);return;
   }
   if(r.phase!=='talk')return;stopPhaseTimer(r);if(r.round>=5){enterVote(r);return}
   r.round++;r.phase='play';r.players.forEach(p=>{p.acted=false;p.intent='';p.lastAction=''});
-  add(r,'ROUND '+r.round+' — 사건 현장에 새로운 사실이 드러났습니다.','major');add(r.case.twists[r.round-2],'story');botTurn(r);startActionWindow(r);
+  add(r,'ROUND '+r.round+' — 사건 현장에 새로운 사실이 드러났습니다.','major');add(r,r.case.twists[r.round-2],'story');botTurn(r);startActionWindow(r);
 }
 function getRoom(r,pid){
   ensureRoomCollections(r);processPhaseDeadline(r);
